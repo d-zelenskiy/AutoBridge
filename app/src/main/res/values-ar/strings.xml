@@ -157,4 +157,45 @@
     <string name="shizuku_reminder_title">شغّل Shizuku لتطبيقات العربية</string>
     <string name="shizuku_reminder_body">الموبايل عمل ريستارت فـ Shizuku وقف. شغّله دلوقتي وانت على الواي فاي، وهيفضل شغّال في العربية.</string>
     <string name="shizuku_hint">Shizuku مش شغّال. شغّله دلوقتي وانت على الواي فاي.</string>
+
+    <!-- Diagnostics & FAQ -->
+    <string name="settings_diagnostics">التشخيص</string>
+    <string name="diagnostics_intro">يفحص AutoBridge آخر سجل بحثًا عن مشاكل الاتصال الشائعة ويقترح الخطوة التالية.</string>
+    <string name="diagnostics_checking">جارٍ فحص السجل…</string>
+    <string name="diagnostics_no_logs">لا توجد سجلات بعد</string>
+    <string name="diagnostics_no_logs_body">اتصل بالسيارة أو استخدم التطبيق قليلًا ثم افحص مرة أخرى.</string>
+    <string name="diagnostics_healthy">لا توجد مشاكل واضحة</string>
+    <string name="diagnostics_healthy_body">آخر سجل يبدو طبيعيًا. إذا استمرت المشكلة فشارك السجل واشرح ما حدث.</string>
+    <string name="diagnostics_scan_again">افحص مرة أخرى</string>
+    <string name="diagnostics_share_logs">مشاركة السجل</string>
+    <string name="diagnostics_clear_logs">مسح السجل</string>
+    <string name="diagnostics_matches">تم العثور على %1$d سطر مطابق في السجل.</string>
+    <string name="diag_usb_permission_title">لم يُفتح اتصال USB</string>
+    <string name="diag_usb_permission_advice">أعد توصيل الكابل، وافتح قفل الهاتف، واختر AutoBridge ← «دائمًا» في طلب USB. إذا تكرر الأمر فشارك السجل.</string>
+    <string name="diag_aa_server_off_title">خادم الوحدة الرئيسية في Android Auto غير مشغّل</string>
+    <string name="diag_aa_server_off_advice">افتح Android Auto واضغط ⋮ ← «تشغيل خادم الوحدة الرئيسية» ثم اتصل مرة أخرى.</string>
+    <string name="diag_aa_no_video_title">توقف Android Auto عن إرسال الفيديو</string>
+    <string name="diag_aa_no_video_advice">افتح Android Auto واضغط ⋮ ← «إيقاف خادم الوحدة الرئيسية» ثم «تشغيل خادم الوحدة الرئيسية» وأعد الاتصال.</string>
+    <string name="diag_aa_stalled_title">انقطع الاتصال بـ Android Auto</string>
+    <string name="diag_aa_stalled_advice">أعد تشغيل خادم الوحدة الرئيسية في Android Auto واتصل مجددًا. حدّث Android Auto إذا تكرر ذلك.</string>
+    <string name="diag_encoder_title">فشل مشفّر الفيديو</string>
+    <string name="diag_encoder_advice">جرّب دقة أو معدل إطارات أقل من «متقدم ← فيديو» ثم أعد الاتصال. قد يساعد تقليل معدل البت أيضًا.</string>
+    <string name="diag_usb_io_title">انقطع اتصال USB</string>
+    <string name="diag_usb_io_advice">افحص الكابل والموصلين ثم أعد توصيل الهاتف بالسيارة. غالبًا ما يحل كابل أقصر وأفضل هذه المشكلة.</string>
+    <string name="diag_wireless_title">اتصال Wi‑Fi Direct غير مستقر</string>
+    <string name="diag_wireless_advice">قرّب الهاتف من شاشة السيارة، وتأكد من تشغيل Wi‑Fi، وتجنّب اتصالات Wi‑Fi Direct الأخرى. جرّب الاتصال مجددًا من شاشة السيارة.</string>
+    <string name="diag_shizuku_title">لم يبدأ مساعد Shizuku</string>
+    <string name="diag_shizuku_advice">افتح Shizuku وشغّله عبر «تصحيح الأخطاء اللاسلكي»، واسمح لـ AutoBridge، ثم جرّب «تطبيقات العربية» مرة أخرى.</string>
+    <string name="diag_crash_title">توقف AutoBridge بسبب خطأ</string>
+    <string name="diag_crash_advice">افتح التطبيق مرة أخرى وشارك السجل. اذكر ما كنت تفعله وقت التوقف.</string>
+    <string name="diag_generic_title">تم العثور على مشكلة في السجل</string>
+    <string name="diag_generic_advice">شارك السجل واشرح ما حدث.</string>
+    <string name="help_sound_q">لا يوجد صوت أو توجيهات صوتية</string>
+    <string name="help_sound_a">تُشغَّل الموسيقى وتوجيهات الملاحة عبر Bluetooth أو الهاتف. تأكد من اقتران الهاتف بالسيارة، واختر الوضع المناسب من «متقدم ← Android Auto ← الميكروفون / السماعة لـ Android Auto».</string>
+    <string name="help_wifi_q">لا تظهر السيارة عبر Wi‑Fi</string>
+    <string name="help_wifi_a">شغّل Wi‑Fi و«الأجهزة القريبة»، وأبقِ شاشة السيارة على صفحة ربط الهاتف، واضغط «الاتصال بدون كابل» مرة أخرى. يمكنك أيضًا اختيار السيارة يدويًا من «السيارات القريبة».</string>
+    <string name="help_apps_q">تطبيقات العربية لا تفتح</string>
+    <string name="help_apps_a">تحتاج التطبيقات بالشاشة الكاملة إلى Shizuku شغّال على الهاتف. شغّل Shizuku عبر «تصحيح الأخطاء اللاسلكي» بعد كل إعادة تشغيل للهاتف، واسمح لـ AutoBridge، ثم جرّب مرة أخرى.</string>
+    <string name="car_navigation">الملاحة</string>
+    <string name="car_now_playing">قيد التشغيل الآن</string>
 </resources>

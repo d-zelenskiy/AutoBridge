@@ -294,6 +294,7 @@ class AaSessionProbe(
         }
         logger.log("=== session probe stopped")
         if (active === this) active = null
+        AaMetadata.clear()
         // Confirmed from mrmees/open-android-auto's own protocol docs
         // (docs/interactions/05-session-maintenance-teardown.md, GPL-3.0,
         // facts only): a session end is supposed to be announced with
@@ -494,6 +495,7 @@ class AaSessionProbe(
             var lastPingSentAt = System.currentTimeMillis()
             var nightSensorStarted = false
             var nightSent: Boolean? = null
+            var lastMetadataLog = ""
             fun sendNightIfChanged() {
                 val night = NightMode.current(context) ?: return
                 if (night == nightSent) return
@@ -529,7 +531,18 @@ class AaSessionProbe(
                                 "${AaFraming.controlMessageName(chId ?: -1)} (${(payload.size - 2).coerceAtLeast(0)}B)$hex",
                         )
                     }
-                    if (chId == AaFraming.MSG_CHANNEL_OPEN_REQUEST) {
+                    if (message.channelId == AaServiceDiscovery.CHANNEL_MEDIA_PLAYBACK_STATUS ||
+                        message.channelId == AaServiceDiscovery.CHANNEL_NAVIGATION
+                    ) {
+                        val meta = AaMetadata.handle(message.channelId, chId ?: -1, bodyOf(payload))
+                        if (meta != null) {
+                            val summary = "${message.channelId}:$meta"
+                            if (summary != lastMetadataLog) {
+                                lastMetadataLog = summary
+                                logger.log("metadata ${AaFraming.channelName(message.channelId)}: $meta")
+                            }
+                        }
+                    } else if (chId == AaFraming.MSG_CHANNEL_OPEN_REQUEST) {
                         // ChannelOpenRequest{priority=1 sint32, service_id=2 int32}. We
                         // accept every channel the phone asks for -- aasdk's per-service
                         // handlers (e.g. SensorSourceService::sendChannelOpenResponse())

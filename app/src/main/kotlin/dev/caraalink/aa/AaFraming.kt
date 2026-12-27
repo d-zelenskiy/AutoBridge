@@ -183,7 +183,11 @@ object AaFraming {
         CHANNEL_SENSOR -> "SENSOR"
         CHANNEL_MEDIA_SINK -> "MEDIA_SINK"
         CHANNEL_MEDIA_SINK_VIDEO -> "MEDIA_SINK_VIDEO"
+        4 -> "MEDIA_SINK_AUDIO"
+        7 -> "MICROPHONE"
         CHANNEL_INPUT_SOURCE -> "INPUT_SOURCE"
+        13 -> "MEDIA_PLAYBACK"
+        19 -> "NAVIGATION"
         else -> "ch$id"
     }
 

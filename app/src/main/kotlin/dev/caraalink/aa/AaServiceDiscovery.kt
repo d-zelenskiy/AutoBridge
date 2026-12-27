@@ -97,6 +97,7 @@ object AaServiceDiscovery {
     const val CHANNEL_VENDOR_EXTENSION = 16
     const val CHANNEL_GENERIC_NOTIFICATION = 17
     const val CHANNEL_WIFI_PROJECTION = 18
+    const val CHANNEL_NAVIGATION = 19
     const val CHANNEL_INPUT_SOURCE = 8
 
     data class Config(
@@ -429,12 +430,21 @@ object AaServiceDiscovery {
             .message(12, vendorExtension)
             .build()
 
+        // NavigationStatusService (Service field 8): min_interval_ms=1000,
+        // cluster type 2 (ImageCodesOnly). AA then sends navigation status,
+        // turn and distance updates on this channel; AaMetadata parses them.
+        val navigationService = AaProtobuf.Writer()
+            .int(1, CHANNEL_NAVIGATION)
+            .message(8, AaProtobuf.Writer().int(1, 1000).int(2, 2).build())
+            .build()
+
         val builder = AaProtobuf.Writer()
             .message(1, videoService)                // channels (repeated)
             .message(1, audioService)
             .message(1, inputService)
             .message(1, sensorService)
             .message(1, microphoneService)
+            .message(1, navigationService)
         emptyServiceExtra.forEach { builder.message(1, it) }
         return builder.message(1, vendorService)
             .int(6, config.driverPosition)           // driver_position

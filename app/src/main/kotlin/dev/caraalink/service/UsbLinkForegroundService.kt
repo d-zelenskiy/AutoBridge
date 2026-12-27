@@ -78,6 +78,9 @@ class UsbLinkForegroundService : Service() {
     private var transportReconnectAttempts = 0
     private var transportReconnectRunnable: Runnable? = null
     private var stopping = false
+    /** True between a cable detach and the delayed hand-over to the remembered wireless car. */
+    private var autoSwitchPending = false
+    private var autoSwitchRunnable: Runnable? = null
 
     private val wirelessLog by lazy { DiagnosticLogger(this, "wireless") }
     private var wirelessLink: WirelessLink? = null
@@ -106,6 +109,29 @@ class UsbLinkForegroundService : Service() {
     // reconnect loop, notification gone.
     private val detachReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
+            Log.i(TAG, "USB_ACCESSORY_DETACHED")
+            val car = AppSettings.wirelessCar(this@UsbLinkForegroundService)
+            if (shouldAutoSwitchOnDetach(
+                    enabled = AppSettings.autoSwitchWireless(this@UsbLinkForegroundService),
+                    hasRememberedCar = car != null,
+                    hasPermission = hasNearbyPermission(),
+                    stopping = stopping,
+                    link = ConnectionStateHolder.snapshot.link,
+                )
+            ) {
+                Log.i(TAG, "USB detached -- switching to wireless '${car!!.name}' in ${AUTO_SWITCH_DELAY_MS}ms")
+                detachStopRunnable?.let { handler.removeCallbacks(it) }
+                detachStopRunnable = null
+                autoSwitchPending = true
+                autoSwitchRunnable?.let { handler.removeCallbacks(it) }
+                val runnable = Runnable {
+                    autoSwitchRunnable = null
+                    if (autoSwitchPending) autoSwitchToWireless(car)
+                }
+                autoSwitchRunnable = runnable
+                handler.postDelayed(runnable, AUTO_SWITCH_DELAY_MS)
+                return
+            }
             Log.i(TAG, "USB_ACCESSORY_DETACHED -- stopping in 30s unless reattached")
             detachStopRunnable?.let { handler.removeCallbacks(it) }
             val runnable = Runnable {
@@ -165,7 +191,10 @@ class UsbLinkForegroundService : Service() {
         }
         Log.i(TAG, "handleStart: ${intent.action} with accessory=${accessory.manufacturer}/${accessory.model}")
         pendingAccessory = accessory
-        // The cable wins: drop any wireless search before the cable session starts.
+        // The cable wins: drop any wireless search or pending hand-over before the cable session starts.
+        autoSwitchPending = false
+        autoSwitchRunnable?.let { handler.removeCallbacks(it) }
+        autoSwitchRunnable = null
         closeWireless(disconnect = true)
         detachStopRunnable?.let { handler.removeCallbacks(it) }
         detachStopRunnable = null
@@ -229,11 +258,15 @@ class UsbLinkForegroundService : Service() {
         sniffer?.stop()
         adbProbe?.stop()
         session?.stop()
-        val s = CarSession(this, accessory) { reason ->
+        lateinit var s: CarSession
+        s = CarSession(this, accessory) { reason ->
             handler.post {
+                if (session !== s) return@post
                 Log.i(TAG, "session ended: $reason")
                 session = null
-                if (!stopping && isTransportIoFailure(reason) && pendingAccessory != null) {
+                if (autoSwitchPending) {
+                    Log.i(TAG, "session ended while waiting to switch to wireless")
+                } else if (!stopping && isTransportIoFailure(reason) && pendingAccessory != null) {
                     scheduleTransportReconnect()
                 } else {
                     stopSelfCleanly()
@@ -263,6 +296,9 @@ class UsbLinkForegroundService : Service() {
     }
 
     override fun onDestroy() {
+        autoSwitchPending = false
+        autoSwitchRunnable?.let { handler.removeCallbacks(it) }
+        autoSwitchRunnable = null
         closeWireless(disconnect = true)
         session?.stop()
         session = null
@@ -290,6 +326,7 @@ class UsbLinkForegroundService : Service() {
     private fun maybeScheduleReconnect(snapshot: ConnectionSnapshot) {
         val previous = lastPhase
         lastPhase = snapshot.phase
+        if (autoSwitchPending) return
         // Wireless runs its own reconnect window; see onWirelessSessionEnded.
         if (!shouldStopOnError(previous, snapshot)) return
         // A cable session's end callback reopens or stops; stopping here left its reopen running unprotected.
@@ -362,11 +399,45 @@ class UsbLinkForegroundService : Service() {
     private fun hasFineLocation() =
         checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED
 
+    private fun hasNearbyPermission(): Boolean {
+        val permission = if (Build.VERSION.SDK_INT >= 33) {
+            android.Manifest.permission.NEARBY_WIFI_DEVICES
+        } else {
+            android.Manifest.permission.ACCESS_FINE_LOCATION
+        }
+        return checkSelfPermission(permission) == android.content.pm.PackageManager.PERMISSION_GRANTED
+    }
+
+    /** Cable was unplugged while a remembered wireless car is available: hand over instead of shutting down. */
+    private fun autoSwitchToWireless(car: RememberedCar) {
+        if (stopping) return
+        autoSwitchPending = false
+        Log.i(TAG, "auto-switch: switching from cable to wireless '${car.name}'")
+        transportReconnectRunnable?.let { handler.removeCallbacks(it) }
+        transportReconnectRunnable = null
+        transportReconnectAttempts = 0
+        detachStopRunnable?.let { handler.removeCallbacks(it) }
+        detachStopRunnable = null
+        pendingAccessory = null
+        sniffer?.stop()
+        adbProbe?.stop()
+        adbProbe = null
+        session?.stop()
+        session = null
+        ConnectionStateHolder.update {
+            it.copy(link = CarLink.NONE, phase = ConnectionPhase.DISCONNECTED, mirroring = false, desktop = false)
+        }
+        beginWireless(car)
+    }
+
     // --- wireless ---
 
     private fun beginWireless(target: RememberedCar?) {
         // startForegroundService needs startForeground even when there turns out to be nothing to do.
         startForegroundWithMic(wireless = true)
+        autoSwitchPending = false
+        autoSwitchRunnable?.let { handler.removeCallbacks(it) }
+        autoSwitchRunnable = null
         if (target == null || ConnectionStateHolder.snapshot.link == CarLink.CABLE) {
             wirelessLog.log("start wireless ignored: ${if (target == null) "no car" else "cable session active"}")
             if (session == null) stopSelfCleanly()
@@ -594,6 +665,9 @@ class UsbLinkForegroundService : Service() {
     }
 
     private fun cleanUp() {
+        autoSwitchPending = false
+        autoSwitchRunnable?.let { handler.removeCallbacks(it) }
+        autoSwitchRunnable = null
         transportReconnectRunnable?.let { handler.removeCallbacks(it) }
         transportReconnectRunnable = null
         closeWireless(disconnect = true)
@@ -736,6 +810,7 @@ class UsbLinkForegroundService : Service() {
         private const val CONNECT_TIMEOUT_MS = 30_000L
         private const val RECONNECT_WINDOW_MS = 120_000L
         private const val HELLO_WAIT_MS = 3_000L
+        private const val AUTO_SWITCH_DELAY_MS = 3_000L
 
         const val ACTION_START_SNIFFER = "dev.caraalink.service.action.START_SNIFFER"
         const val ACTION_START_ADB_PROBE = "dev.caraalink.service.action.START_ADB_PROBE"
@@ -744,6 +819,15 @@ class UsbLinkForegroundService : Service() {
         /** A session that just failed stops the service; a leftover ERROR seen by a later update must not. */
         internal fun shouldStopOnError(previous: ConnectionPhase?, snapshot: ConnectionSnapshot): Boolean =
             snapshot.phase == ConnectionPhase.ERROR && previous != ConnectionPhase.ERROR && snapshot.link != CarLink.WIRELESS
+
+        /** Cable detach should start the remembered wireless car instead of stopping the service. */
+        internal fun shouldAutoSwitchOnDetach(
+            enabled: Boolean,
+            hasRememberedCar: Boolean,
+            hasPermission: Boolean,
+            stopping: Boolean,
+            link: CarLink?,
+        ): Boolean = enabled && hasRememberedCar && hasPermission && !stopping && link == CarLink.CABLE
 
         /** Null keeps trying: inside the mid-drive window a failed attempt goes back to scanning. */
         internal fun afterFailedAttempt(reconnectUntil: Long, now: Long): WirelessPhase? =

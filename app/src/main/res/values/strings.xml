@@ -204,4 +204,45 @@
     <string name="conn_diag_last_error">Last error: %1$s</string>
 
     <string name="toast_restarted_after_crash">Restarted after a crash: %1$s</string>
+
+    <!-- Diagnostics & FAQ -->
+    <string name="settings_diagnostics">Diagnostics</string>
+    <string name="diagnostics_intro">AutoBridge checks the latest log for common connection problems and suggests what to try next.</string>
+    <string name="diagnostics_checking">Checking the log…</string>
+    <string name="diagnostics_no_logs">No logs yet</string>
+    <string name="diagnostics_no_logs_body">Connect to the car or use the app for a while, then check again.</string>
+    <string name="diagnostics_healthy">No obvious problems</string>
+    <string name="diagnostics_healthy_body">The latest log looks normal. If something still fails, share the logs and describe what happened.</string>
+    <string name="diagnostics_scan_again">Check again</string>
+    <string name="diagnostics_share_logs">Share logs</string>
+    <string name="diagnostics_clear_logs">Clear logs</string>
+    <string name="diagnostics_matches">Found %1$d matching line(s) in the log.</string>
+    <string name="diag_usb_permission_title">USB connection was not opened</string>
+    <string name="diag_usb_permission_advice">Reconnect the cable, unlock the phone and choose AutoBridge → Always in the USB prompt. If it keeps happening, send the logs.</string>
+    <string name="diag_aa_server_off_title">Android Auto head unit server is not running</string>
+    <string name="diag_aa_server_off_advice">Open Android Auto, tap ⋮ → Start head unit server, then connect again.</string>
+    <string name="diag_aa_no_video_title">Android Auto stopped sending video</string>
+    <string name="diag_aa_no_video_advice">Open Android Auto, tap ⋮ → Stop head unit server, then Start head unit server, and reconnect.</string>
+    <string name="diag_aa_stalled_title">Android Auto connection was lost</string>
+    <string name="diag_aa_stalled_advice">Restart the head unit server in Android Auto and reconnect. Update Android Auto if this repeats.</string>
+    <string name="diag_encoder_title">Video encoder failed</string>
+    <string name="diag_encoder_advice">Try a lower resolution or frame rate in Advanced → Video, then reconnect. Lowering the bitrate can help too.</string>
+    <string name="diag_usb_io_title">USB link dropped</string>
+    <string name="diag_usb_io_advice">Check the cable and both connectors, then reconnect the phone to the car. A shorter, better cable often fixes this.</string>
+    <string name="diag_wireless_title">Wi‑Fi Direct connection was unstable</string>
+    <string name="diag_wireless_advice">Keep the phone close to the car screen, make sure Wi‑Fi is on, and avoid other Wi‑Fi Direct connections. Try connecting again from the car screen.</string>
+    <string name="diag_shizuku_title">Shizuku helper did not start</string>
+    <string name="diag_shizuku_advice">Open Shizuku, start it with Wireless debugging, allow AutoBridge, then try Car apps again.</string>
+    <string name="diag_crash_title">AutoBridge crashed</string>
+    <string name="diag_crash_advice">Open the app again and share the logs. Mention what you were doing when it crashed.</string>
+    <string name="diag_generic_title">Problem found in log</string>
+    <string name="diag_generic_advice">Share the logs and describe what happened.</string>
+    <string name="help_sound_q">No sound or voice prompts</string>
+    <string name="help_sound_a">Music and navigation prompts play through Bluetooth or the phone. Make sure the phone is paired with the car, and pick the right mode in Advanced → Android Auto → Mic / speaker for Android Auto.</string>
+    <string name="help_wifi_q">The car can\'t be found wirelessly</string>
+    <string name="help_wifi_a">Turn on Wi‑Fi and Nearby devices, keep the car screen on the phone-link page, and tap Connect without a cable again. You can also pick the car manually in Nearby cars.</string>
+    <string name="help_apps_q">Car apps don\'t open</string>
+    <string name="help_apps_a">Full-screen apps need Shizuku running on the phone. Start Shizuku with Wireless debugging after every phone restart, allow AutoBridge in it, then try again.</string>
+    <string name="car_navigation">Navigation</string>
+    <string name="car_now_playing">Now playing</string>
 </resources>

@@ -26,4 +26,44 @@ class LinkPolicyTest {
         assertEquals(dev.caraalink.connection.WirelessPhase.FAILED, UsbLinkForegroundService.afterFailedAttempt(reconnectUntil = 120_000, now = 120_001))
         assertEquals(dev.caraalink.connection.WirelessPhase.FAILED, UsbLinkForegroundService.afterFailedAttempt(reconnectUntil = 0, now = 5_000))
     }
+
+    @Test
+    fun detachSwitchesToWirelessOnlyWhenEnabledPermittedAndOnCable() {
+        assertTrue(
+            UsbLinkForegroundService.shouldAutoSwitchOnDetach(
+                enabled = true, hasRememberedCar = true, hasPermission = true,
+                stopping = false, link = CarLink.CABLE,
+            ),
+        )
+        assertFalse(
+            UsbLinkForegroundService.shouldAutoSwitchOnDetach(
+                enabled = false, hasRememberedCar = true, hasPermission = true,
+                stopping = false, link = CarLink.CABLE,
+            ),
+        )
+        assertFalse(
+            UsbLinkForegroundService.shouldAutoSwitchOnDetach(
+                enabled = true, hasRememberedCar = false, hasPermission = true,
+                stopping = false, link = CarLink.CABLE,
+            ),
+        )
+        assertFalse(
+            UsbLinkForegroundService.shouldAutoSwitchOnDetach(
+                enabled = true, hasRememberedCar = true, hasPermission = false,
+                stopping = false, link = CarLink.CABLE,
+            ),
+        )
+        assertFalse(
+            UsbLinkForegroundService.shouldAutoSwitchOnDetach(
+                enabled = true, hasRememberedCar = true, hasPermission = true,
+                stopping = true, link = CarLink.CABLE,
+            ),
+        )
+        assertFalse(
+            UsbLinkForegroundService.shouldAutoSwitchOnDetach(
+                enabled = true, hasRememberedCar = true, hasPermission = true,
+                stopping = false, link = CarLink.WIRELESS,
+            ),
+        )
+    }
 }

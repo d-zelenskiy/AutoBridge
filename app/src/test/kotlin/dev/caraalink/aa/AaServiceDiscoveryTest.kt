@@ -53,6 +53,17 @@ class AaServiceDiscoveryTest {
     }
 
     @Test
+    fun `service discovery advertises a navigation status channel`() {
+        val response = AaProtobuf.parse(AaServiceDiscovery.build(AaServiceDiscovery.Config()))
+        val navigation = response.filter { it.number == 1 }.map { AaProtobuf.parse(it.bytes!!) }
+            .first { svc -> svc.first { it.number == 1 }.varint == AaServiceDiscovery.CHANNEL_NAVIGATION.toLong() }
+        val service = AaProtobuf.parse(navigation.first { it.number == 8 }.bytes!!)
+
+        assertEquals(1000L, service.first { it.number == 1 }.varint)
+        assertEquals(2L, service.first { it.number == 2 }.varint)
+    }
+
+    @Test
     fun `unknown car dimensions (no car connected yet) means no crop`() {
         val (widthMargin, heightMargin) = AaServiceDiscovery.autoMargin(AaResolution.R1920X1080, carWidth = 0, carHeight = 0)
 

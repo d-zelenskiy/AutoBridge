@@ -15,6 +15,7 @@ import dev.caraalink.usb.UsbAccessoryConnection
 import dev.caraalink.video.CarDisplay
 import dev.caraalink.video.CarScreen
 import dev.caraalink.video.CarVideoEncoder
+import dev.caraalink.video.VideoQualityPolicy
 import org.json.JSONObject
 import java.util.ArrayDeque
 
@@ -34,6 +35,10 @@ class CarSession(
     private var transport: CarTransport? = null
     private var config: CaptureConfig? = null
     private var lastBitRate: Int = -1
+    private var baseBitRate: Int = 0
+    private var currentBitRate: Int = 0
+    private var stableVideoTicks: Int = 0
+    private var lastDroppedAtStats: Long = 0L
     private var encoder: CarVideoEncoder? = null
     private var pxc: PxcChannel? = null
     private val features = CarFeatures(context)
@@ -113,6 +118,7 @@ class CarSession(
     private fun release() {
         released = true
         ConnectionStateHolder.update { it.copy(mirroring = false, desktop = false) }
+        watchdog.removeCallbacks(statsTicker)
         aaWatchdog.removeCallbacksAndMessages(null)
         pollThread?.interrupt()
         pollThread = null
@@ -268,11 +274,51 @@ class CarSession(
         logger.log("stats 5s: requests=${frameRequests - req} sent=${framesSent - sent} encoded=${framesEncoded - enc} " +
             "queued=${pullQueue.size} pending=$pendingRequests | ${dev.caraalink.diagnostics.PerfStats.summary()}")
         statsAt = Triple(frameRequests, framesSent, framesEncoded)
+        updateAdaptiveBitrate()
+    }
+
+    private fun thermalStatus(): Int = runCatching {
+        context.getSystemService(android.os.PowerManager::class.java)?.currentThermalStatus
+            ?: VideoQualityPolicy.THERMAL_NONE
+    }.getOrDefault(VideoQualityPolicy.THERMAL_NONE)
+
+    /** Feeds one 5 s observation into [VideoQualityPolicy] and applies only actual changes. */
+    private fun updateAdaptiveBitrate() {
+        val base = baseBitRate
+        if (base <= 0) return
+        val droppedTotal = dev.caraalink.diagnostics.PerfStats.mirrorFramesDropped
+        val dropped = (droppedTotal - lastDroppedAtStats).coerceAtLeast(0L).toInt()
+        lastDroppedAtStats = droppedTotal
+        val queued: Int
+        synchronized(frameLock) { queued = pullQueue.size }
+        val backlog = dataStream?.backlogAgeMs() ?: 0L
+        val pressure = dropped > 0 || queued > 1 || backlog > MAX_PUSH_LAG_MS
+        stableVideoTicks = if (pressure) 0 else stableVideoTicks + 1
+        val thermal = thermalStatus()
+        val next = VideoQualityPolicy.nextBitrate(
+            currentBps = currentBitRate,
+            baseBps = base,
+            droppedFrames = dropped,
+            queuedFrames = queued,
+            backlogAgeMs = backlog,
+            stableTicks = stableVideoTicks,
+            thermalStatus = thermal,
+            adaptiveEnabled = AppSettings.videoAdaptiveBitrate(context),
+            thermalEnabled = AppSettings.videoThermalThrottle(context),
+            maxPushLagMs = MAX_PUSH_LAG_MS,
+        )
+        if (next != currentBitRate && next > 0) {
+            logger.log(
+                "video bitrate $currentBitRate -> $next bps (base=$base dropped=$dropped queued=$queued " +
+                    "backlog=${backlog}ms thermal=$thermal stable=$stableVideoTicks)",
+            )
+            currentBitRate = next
+            encoder?.setBitrate(next)
+        }
     }
 
     private val aaWatchdogTick = object : Runnable {
         override fun run() {
-            logStats()
             val probe = dev.caraalink.aa.AaSessionProbe.active
             if (display.mode == CarDisplay.Mode.AA) {
                 if (probe == null) {
@@ -418,8 +464,17 @@ class CarSession(
             return
         }
         lastBitRate = bitRate
+        baseBitRate = bitRate
+        val initialBitRate = VideoQualityPolicy.baselineBps(
+            bitRate,
+            thermalStatus(),
+            AppSettings.videoThermalThrottle(context),
+        )
+        currentBitRate = initialBitRate
+        stableVideoTicks = 0
+        lastDroppedAtStats = dev.caraalink.diagnostics.PerfStats.mirrorFramesDropped
         encoder?.release()
-        val enc = CarVideoEncoder(config.encodeWidth, config.encodeHeight, fps, bitRate, ::onEncodedFrame)
+        val enc = CarVideoEncoder(config.encodeWidth, config.encodeHeight, fps, initialBitRate, ::onEncodedFrame)
         try {
             enc.start()
         } catch (e: Exception) {
@@ -433,6 +488,8 @@ class CarSession(
         }
         encoder = enc
         display.attach(enc.inputSurface, config.encodeWidth, config.encodeHeight)
+        watchdog.removeCallbacks(statsTicker)
+        watchdog.postDelayed(statsTicker, STATS_INTERVAL_MS)
         // First point the car display exists; once per session, since every CONFIG_CAPTURE lands here.
         if (!autoLaunchedAa) {
             autoLaunchedAa = true
@@ -654,6 +711,15 @@ class CarSession(
     /** Rate limit for forced redraws on starvation; the car can poll far faster than 30 fps. */
     private var lastRedrawAt = 0L
 
+    /** Runs independent of Android Auto, so bitrate control also works in mirror/desktop modes. */
+    private val statsTicker = object : Runnable {
+        override fun run() {
+            if (released) return
+            logStats()
+            watchdog.postDelayed(this, STATS_INTERVAL_MS)
+        }
+    }
+
     /** If the encoder stalls, answer with an empty frame as CarbitLink does; replaying an old one jumps the picture back. */
     private fun scheduleStarvationCheck(stream: MirrorStream) {
         val sentBefore = framesSent
@@ -741,6 +807,7 @@ class CarSession(
         private const val APPSTATUS_BACKGROUND = 0x20030
         private const val MAX_PULL_QUEUE = 2
         private const val ENCODER_STALL_MS = 200L
+        private const val STATS_INTERVAL_MS = 5_000L
         private const val REDRAW_MIN_INTERVAL_MS = 400L
         /** A frame queued longer than this means the car fell behind: skip ahead to a fresh keyframe. */
         private const val MAX_PUSH_LAG_MS = 150L

@@ -115,16 +115,20 @@ class PxcChannel(
     }
 
     /** Key names from CarbitLink's CLIENT_INFO reply builder; RSA fields omitted. */
-    private fun clientInfoReply(): ByteArray = JSONObject()
-        .put("pxcVersion", "1.0.2")
-        .put("phoneUUID", "caraalink-" + Build.MODEL.replace(' ', '_'))
-        .put("phoneBrand", Build.BRAND)
-        .put("phoneModel", Build.MODEL)
-        .put("phoneOsVersion", Build.VERSION.SDK_INT.toString())
-        .put("phoneOs", "android")
-        .put("token", 0)
-        .put("supportH264IFrame", true)
-        .toString().toByteArray(Charsets.UTF_8)
+    private fun clientInfoReply(): ByteArray {
+        val model = Build.MODEL?.takeIf { it.isNotBlank() } ?: "Android"
+        val brand = Build.BRAND?.takeIf { it.isNotBlank() } ?: "Android"
+        return JSONObject()
+            .put("pxcVersion", "1.0.2")
+            .put("phoneUUID", "caraalink-" + model.replace(' ', '_'))
+            .put("phoneBrand", brand)
+            .put("phoneModel", model)
+            .put("phoneOsVersion", Build.VERSION.SDK_INT.toString())
+            .put("phoneOs", "android")
+            .put("token", 0)
+            .put("supportH264IFrame", true)
+            .toString().toByteArray(Charsets.UTF_8)
+    }
 
     private fun head(cmd: Int, body: ByteArray, extra: Int): ByteArray {
         val total = 16 + body.size

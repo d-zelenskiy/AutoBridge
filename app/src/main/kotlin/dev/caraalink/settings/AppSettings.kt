@@ -95,6 +95,22 @@ object AppSettings {
     fun videoBitrateKbps(context: Context): Int =
         prefs(context).getString("video_bitrate_kbps", "6000")?.toIntOrNull() ?: 6000
 
+    /** Lower the mirror encoder bitrate when frames drop/queue and raise it again when stable. */
+    fun videoAdaptiveBitrate(context: Context): Boolean =
+        prefs(context).getBoolean("video_adaptive_bitrate", true)
+
+    /** Cap the mirror encoder bitrate while the phone reports thermal throttling. */
+    fun videoThermalThrottle(context: Context): Boolean =
+        prefs(context).getBoolean("video_thermal_throttle", true)
+
+    /** Open the app: automatically look for the remembered wireless car. */
+    fun autoConnectWireless(context: Context): Boolean =
+        prefs(context).getBoolean("auto_connect_wireless", true)
+
+    /** Unplug the cable: hand over to the remembered wireless car after a short grace period. */
+    fun autoSwitchWireless(context: Context): Boolean =
+        prefs(context).getBoolean("auto_switch_wireless", false)
+
     /**
      * Auto-detect replicates the exact formula CarDisplay.attach() already
      * uses for the car's own virtual display -- scaled off the video's own

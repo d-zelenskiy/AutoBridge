@@ -25,6 +25,9 @@ fun HelpScreen(onBack: () -> Unit, onRunSetup: () -> Unit) {
         Column(Modifier.padding(horizontal = 16.dp)) {
             HelpCard(R.string.help_blank_q, R.string.help_blank_a, showMenu = true)
             HelpCard(R.string.help_tap_q, R.string.help_tap_a, showMenu = true)
+            HelpCard(R.string.help_sound_q, R.string.help_sound_a, showMenu = false)
+            HelpCard(R.string.help_wifi_q, R.string.help_wifi_a, showMenu = false)
+            HelpCard(R.string.help_apps_q, R.string.help_apps_a, showMenu = false)
             HelpCard(R.string.help_ask_q, R.string.help_ask_a, showMenu = false)
             Spacer(Modifier.height(8.dp))
             OutlinedButton(

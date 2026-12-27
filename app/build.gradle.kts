@@ -24,7 +24,7 @@ android {
         minSdk = 29
         targetSdk = 34
         // CI release builds pass -PversionCode / -PversionName; local builds keep these defaults.
-        versionCode = providers.gradleProperty("versionCode").orNull?.toInt() ?: 271227
+        versionCode = providers.gradleProperty("versionCode").orNull?.toInt() ?: 271228
         versionName = providers.gradleProperty("versionName").orNull ?: "27.12.26"
         buildConfigField("String", "GIT_SHA", "\"${gitSha()}\"")
     }
@@ -94,4 +94,5 @@ dependencies {
 
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.mockito:mockito-core:5.11.0")
+    testImplementation("org.json:json:20240303")
 }

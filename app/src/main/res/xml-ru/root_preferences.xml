@@ -36,6 +36,16 @@
             android:inputType="number"
             android:defaultValue="6000" />
         <SwitchPreferenceCompat
+            android:key="video_adaptive_bitrate"
+            android:title="Адаптивный битрейт"
+            android:summary="Снижать битрейт при потере кадров или отставании канала и возвращать его, когда картинка стабильна"
+            android:defaultValue="true" />
+        <SwitchPreferenceCompat
+            android:key="video_thermal_throttle"
+            android:title="Термотроттлинг"
+            android:summary="Снижать битрейт при нагреве телефона, чтобы трансляция оставалась плавной"
+            android:defaultValue="true" />
+        <SwitchPreferenceCompat
             android:key="video_dpi_auto"
             android:title="Автоопределение DPI"
             android:summary="Использовать собственную плотность экрана телефона для сессии AA"
@@ -98,6 +108,16 @@
             android:title="Автопереподключение"
             android:summary="Переподключаться автоматически при обрыве USB-соединения"
             android:defaultValue="true" />
+        <SwitchPreferenceCompat
+            android:key="auto_connect_wireless"
+            android:title="Подключаться автоматически при открытии приложения"
+            android:summary="Искать запомненный беспроводной автомобиль сразу при открытии AutoBridge"
+            android:defaultValue="true" />
+        <SwitchPreferenceCompat
+            android:key="auto_switch_wireless"
+            android:title="Переключаться на Wi‑Fi после отключения кабеля"
+            android:summary="После отсоединения USB подождать 3 секунды и подключиться к запомненному беспроводному автомобилю, если он рядом"
+            android:defaultValue="false" />
         <ListPreference
             android:key="usb_role_override"
             android:title="Переопределение USB-роли (отладка)"

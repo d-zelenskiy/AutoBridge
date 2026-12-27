@@ -43,6 +43,7 @@ class AppStateTest {
     fun autoConnectOnlyWhenIdle() {
         val idle = ConnectionSnapshot()
         assertTrue(shouldAutoConnect(idle, hasRememberedCar = true))
+        assertFalse(shouldAutoConnect(idle, hasRememberedCar = true, enabled = false))
         assertTrue(shouldAutoConnect(idle.copy(wireless = WirelessPhase.NOT_FOUND), true))
         assertFalse(shouldAutoConnect(idle, hasRememberedCar = false))
         assertFalse(shouldAutoConnect(idle.copy(link = CarLink.CABLE), true))

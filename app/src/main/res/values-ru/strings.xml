@@ -201,4 +201,45 @@
     <string name="conn_diag_last_error">Последняя ошибка: %1$s</string>
 
     <string name="toast_restarted_after_crash">Приложение перезапущено после сбоя: %1$s</string>
+
+    <!-- Diagnostics & FAQ -->
+    <string name="settings_diagnostics">Диагностика</string>
+    <string name="diagnostics_intro">AutoBridge проверяет последний лог на типичные проблемы подключения и подсказывает, что делать дальше.</string>
+    <string name="diagnostics_checking">Проверяем лог…</string>
+    <string name="diagnostics_no_logs">Логов пока нет</string>
+    <string name="diagnostics_no_logs_body">Подключитесь к автомобилю или немного попользуйтесь приложением, затем проверьте снова.</string>
+    <string name="diagnostics_healthy">Явных проблем не найдено</string>
+    <string name="diagnostics_healthy_body">Последний лог выглядит нормально. Если что-то всё равно не работает, отправьте логи и опишите, что произошло.</string>
+    <string name="diagnostics_scan_again">Проверить снова</string>
+    <string name="diagnostics_share_logs">Отправить логи</string>
+    <string name="diagnostics_clear_logs">Очистить логи</string>
+    <string name="diagnostics_matches">Найдено совпадений в логе: %1$d.</string>
+    <string name="diag_usb_permission_title">USB-соединение не открылось</string>
+    <string name="diag_usb_permission_advice">Переподключите кабель, разблокируйте телефон и выберите AutoBridge → «Всегда» в запросе USB. Если повторяется — отправьте логи.</string>
+    <string name="diag_aa_server_off_title">Сервер головного устройства Android Auto не запущен</string>
+    <string name="diag_aa_server_off_advice">Откройте Android Auto, нажмите ⋮ → «Запустить сервер головного устройства» и подключитесь снова.</string>
+    <string name="diag_aa_no_video_title">Android Auto перестал присылать видео</string>
+    <string name="diag_aa_no_video_advice">Откройте Android Auto, нажмите ⋮ → «Остановить сервер головного устройства», затем «Запустить сервер головного устройства» и переподключитесь.</string>
+    <string name="diag_aa_stalled_title">Соединение с Android Auto потеряно</string>
+    <string name="diag_aa_stalled_advice">Перезапустите сервер головного устройства в Android Auto и подключитесь заново. Если повторяется — обновите Android Auto.</string>
+    <string name="diag_encoder_title">Ошибка видеокодера</string>
+    <string name="diag_encoder_advice">Попробуйте разрешение или частоту кадров ниже в «Дополнительно → Видео», затем переподключитесь. Также может помочь снижение битрейта.</string>
+    <string name="diag_usb_io_title">USB-соединение оборвалось</string>
+    <string name="diag_usb_io_advice">Проверьте кабель и разъёмы, переподключите телефон к автомобилю. Часто помогает более короткий и качественный кабель.</string>
+    <string name="diag_wireless_title">Нестабильное соединение Wi‑Fi Direct</string>
+    <string name="diag_wireless_advice">Держите телефон ближе к экрану автомобиля, убедитесь, что Wi‑Fi включён, и отключите другие Wi‑Fi Direct-соединения. Попробуйте подключиться снова с экрана автомобиля.</string>
+    <string name="diag_shizuku_title">Shizuku-помощник не запустился</string>
+    <string name="diag_shizuku_advice">Откройте Shizuku, запустите его через «Отладку по Wi‑Fi», разрешите AutoBridge и снова попробуйте «Приложения авто».</string>
+    <string name="diag_crash_title">AutoBridge завершился с ошибкой</string>
+    <string name="diag_crash_advice">Откройте приложение снова и отправьте логи. Напишите, что вы делали в момент сбоя.</string>
+    <string name="diag_generic_title">В логе найдена проблема</string>
+    <string name="diag_generic_advice">Отправьте логи и опишите, что произошло.</string>
+    <string name="help_sound_q">Нет звука или голосовых подсказок</string>
+    <string name="help_sound_a">Музыка и подсказки навигатора идут через Bluetooth или телефон. Убедитесь, что телефон сопряжён с автомобилем, и выберите нужный режим в «Дополнительно → Android Auto → Микрофон / динамик для Android Auto».</string>
+    <string name="help_wifi_q">Автомобиль не находится по Wi‑Fi</string>
+    <string name="help_wifi_a">Включите Wi‑Fi и «Устройства поблизости», держите экран автомобиля на странице подключения телефона и снова нажмите «Подключиться без кабеля». Также можно выбрать автомобиль вручную в «Автомобилях рядом».</string>
+    <string name="help_apps_q">Приложения авто не открываются</string>
+    <string name="help_apps_a">Для полноэкранных приложений нужен запущенный Shizuku. Запускайте Shizuku через «Отладку по Wi‑Fi» после каждой перезагрузки телефона, разрешите AutoBridge и попробуйте снова.</string>
+    <string name="car_navigation">Навигация</string>
+    <string name="car_now_playing">Сейчас играет</string>
 </resources>

@@ -24,7 +24,7 @@ jobs:
       - name: Version
         run: |
           echo "VERSION_NAME=27.12.26" >> "$GITHUB_ENV"
-          echo "VERSION_CODE=271227" >> "$GITHUB_ENV"
+          echo "VERSION_CODE=271228" >> "$GITHUB_ENV"
 
       - name: Set up JDK 17
         uses: actions/setup-java@v6
