@@ -9,18 +9,74 @@ import android.view.MotionEvent
 import android.view.SurfaceHolder
 import android.view.SurfaceView
 import android.widget.FrameLayout
+import dev.caraalink.diagnostics.DiagnosticLogger
 
 /** On-phone stand-in for the car screen: a live, interactive Android Auto session for testing without the car. */
 class AaPreviewActivity : Activity() {
+    companion object {
+        private const val MAX_PREVIEW_RESTARTS = 2
+    }
+
     override fun attachBaseContext(newBase: android.content.Context) {
         super.attachBaseContext(dev.caraalink.settings.AppLocale.wrap(newBase))
     }
 
     private var decoder: AaVideoDecoder? = null
     private var probe: AaSessionProbe? = null
+    private val restartLock = Any()
+    private var previewRestarts = 0
+
+    private fun startProbe() {
+        val existing = AaSessionProbe.active
+        val target = existing ?: AaSessionProbe(
+            this,
+            AaSessionProbe.Config(
+                // A listening-but-deaf gearhead server is wedged: fail quickly and
+                // restart it instead of sitting on 8 x 15s read timeouts.
+                preview = true,
+                maxAttempts = 2,
+                retryDelayMs = 500,
+                handshakeTimeoutMs = 2_500,
+                unlimitedReconnect = false,
+            ),
+        ).also { p ->
+            p.onEstablished = { synchronized(restartLock) { previewRestarts = 0 } }
+            p.onGaveUp = { onProbeGaveUp() }
+        }
+        target.attachVideoSink { ts, nal -> decoder?.feed(ts, nal) }
+        probe = target
+        if (existing == null) target.start()
+    }
+
+    private fun onProbeGaveUp() {
+        if (isFinishing || isDestroyed) return
+        val attempt: Int
+        synchronized(restartLock) {
+            if (previewRestarts >= MAX_PREVIEW_RESTARTS) return
+            previewRestarts++
+            attempt = previewRestarts
+        }
+        if (!AndroidAutoServer.canAutoRestart(this)) return
+        Thread({
+            val logger = DiagnosticLogger(this, "aa-preview")
+            logger.log("preview handshake gave up -- restarting AA server ($attempt/$MAX_PREVIEW_RESTARTS)")
+            val ok = AndroidAutoServer.restartBlocking(this) { logger.log("AA restart: $it") }
+            if (!ok || isFinishing || isDestroyed) return@Thread
+            // The restart opened AA's settings on top of us; Back returns to Car Preview.
+            dev.caraalink.desktop.DirectAdb.runShellCommand(this, "input keyevent 4", { logger.log("return to preview: $it") })
+            runCatching { Thread.sleep(800) }
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                if (AaSessionProbe.active == null) startProbe()
+            }
+        }, "AaPreview-restart").start()
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Otherwise the phone's ~30s screen timeout ends the AA session, gearhead
+        // drops to EOF, and the next reconnect wedges its head-unit server.
+        window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         showAaSession()
     }
 
@@ -103,11 +159,7 @@ class AaPreviewActivity : Activity() {
                 dec.start(holder.surface)
                 decoder = dec
 
-                val target = AaSessionProbe.active
-                    ?: AaSessionProbe(this@AaPreviewActivity, AaSessionProbe.Config(preview = true))
-                target.attachVideoSink { ts, nal -> decoder?.feed(ts, nal) }
-                probe = target
-                if (AaSessionProbe.active == null) target.start()
+                startProbe()
             }
 
             override fun surfaceChanged(holder: SurfaceHolder, format: Int, w: Int, h: Int) {}

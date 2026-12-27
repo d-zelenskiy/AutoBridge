@@ -189,7 +189,12 @@ object AaServiceDiscovery {
             val (w, h) = customWh
             candidates.minByOrNull { kotlin.math.abs(it.width * it.height - w * h) } ?: defaultRes
         } else if (preview) {
-            candidates.minByOrNull {
+            // Phone screens are much taller/denser than car displays. The largest AA portrait
+            // modes (1440x2560/2160x3840) make this phone's Android Auto encoder close the
+            // session right after media setup (EOF, no video), so cap preview at 1080p.
+            val previewCandidates = candidates.filter { maxOf(it.width, it.height) <= 1920 }
+                .ifEmpty { candidates }
+            previewCandidates.minByOrNull {
                 kotlin.math.abs(it.width * it.height - metrics.widthPixels * metrics.heightPixels)
             } ?: defaultRes
         } else {
@@ -444,7 +449,6 @@ object AaServiceDiscovery {
             .message(1, inputService)
             .message(1, sensorService)
             .message(1, microphoneService)
-            .message(1, navigationService)
         emptyServiceExtra.forEach { builder.message(1, it) }
         return builder.message(1, vendorService)
             .int(6, config.driverPosition)           // driver_position

@@ -56,12 +56,15 @@ class ShellDisplayService(context: Context, appPackage: String = context.package
     private var downTime = 0L
     private var injectFailLogged = false
 
+    private val windowLock = Any()
+    private var windowDisplay: VirtualDisplay? = null
+    @Volatile private var windowDisplayId = -1
+    private var windowDownTime = 0L
+
     override fun create(surface: Surface?, width: Int, height: Int, dpi: Int): Int = synchronized(lock) {
         releaseLocked()
         try {
-            val dm = DisplayManager::class.java.getDeclaredConstructor(Context::class.java)
-                .apply { isAccessible = true }
-                .newInstance(shellContext)
+            val dm = newDisplayManager()
             val vd = dm.createVirtualDisplay("AutoBridge", width, height, dpi, surface, displayFlags())
             if (vd == null) {
                 log("display not created (null)")
@@ -74,6 +77,89 @@ class ShellDisplayService(context: Context, appPackage: String = context.package
         } catch (e: Throwable) {
             log("display failed", e)
             -1
+        }
+    }
+
+    override fun createWindow(surface: Surface?, width: Int, height: Int, dpi: Int): Int = synchronized(windowLock) {
+        releaseWindowLocked()
+        try {
+            val dm = newDisplayManager()
+            val vd = dm.createVirtualDisplay("AutoBridgeWindow", width, height, dpi, surface, displayFlags())
+            if (vd == null) {
+                log("window display not created (null)")
+                return -1
+            }
+            windowDisplay = vd
+            windowDisplayId = vd.display.displayId
+            log("window display $windowDisplayId ${width}x$height@$dpi")
+            windowDisplayId
+        } catch (e: Throwable) {
+            log("window display failed", e)
+            -1
+        }
+    }
+
+    private fun newDisplayManager(): DisplayManager =
+        DisplayManager::class.java.getDeclaredConstructor(Context::class.java)
+            .apply { isAccessible = true }
+            .newInstance(shellContext)
+
+    override fun resizeWindow(displayId: Int, width: Int, height: Int, dpi: Int) = synchronized(windowLock) {
+        if (displayId == windowDisplayId) windowDisplay?.resize(width, height, dpi)
+        Unit
+    }
+
+    override fun releaseWindow(displayId: Int) = synchronized(windowLock) {
+        if (displayId < 0 || displayId == windowDisplayId) releaseWindowLocked()
+    }
+
+    private fun releaseWindowLocked() {
+        windowDisplay?.release()
+        windowDisplay = null
+        windowDisplayId = -1
+    }
+
+    override fun startWindow(displayId: Int, component: String?): String? {
+        if (component.isNullOrBlank() || displayId < 0 || displayId != windowDisplayId) return "no window"
+        return try {
+            val p = ProcessBuilder("am", "start", "--display", displayId.toString(), "--windowingMode", "1", "-n", component)
+                .redirectErrorStream(true)
+                .start()
+            val out = p.inputStream.bufferedReader().readText()
+            p.waitFor()
+            log("am start $component on window $displayId: ${out.trim()}")
+            if (out.contains("Error", ignoreCase = true) || out.contains("Exception")) out.trim() else null
+        } catch (e: Exception) {
+            log("window am start failed", e)
+            e.toString()
+        }
+    }
+
+    override fun touchWindow(displayId: Int, action: Int, x: Float, y: Float) {
+        if (displayId != windowDisplayId) return
+        val now = SystemClock.uptimeMillis()
+        if (action == MotionEvent.ACTION_DOWN) windowDownTime = now
+        val props = arrayOf(MotionEvent.PointerProperties().apply {
+            this.id = 0
+            toolType = MotionEvent.TOOL_TYPE_FINGER
+        })
+        val coords = arrayOf(MotionEvent.PointerCoords().apply {
+            this.x = x
+            this.y = y
+            pressure = if (action == MotionEvent.ACTION_UP) 0f else 1f
+            size = 1f
+        })
+        val ev = MotionEvent.obtain(windowDownTime, now, action, 1, props, coords, 0, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_TOUCHSCREEN, 0)
+        inject(ev, displayId)
+        ev.recycle()
+    }
+
+    override fun keyWindow(displayId: Int, keyCode: Int) {
+        if (displayId != windowDisplayId) return
+        val now = SystemClock.uptimeMillis()
+        for (action in intArrayOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP)) {
+            val ev = KeyEvent(now, now, action, keyCode, 0, 0, KeyCharacterMap.VIRTUAL_KEYBOARD, 0, 0, InputDevice.SOURCE_KEYBOARD)
+            inject(ev, displayId)
         }
     }
 
@@ -163,6 +249,7 @@ class ShellDisplayService(context: Context, appPackage: String = context.package
 
     override fun destroy() {
         release()
+        synchronized(windowLock) { releaseWindowLocked() }
         exitProcess(0)
     }
 

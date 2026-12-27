@@ -161,6 +161,7 @@ class CarSession(
     // `active` is null between an old probe stopping and the new one starting on the thread
     // below, so two calls could race through; this flag closes that gap.
     @Volatile private var openingAa = false
+    @Volatile private var aaServerRestarts = 0
 
     private fun openAndroidAuto() {
         if (released) return
@@ -179,6 +180,10 @@ class CarSession(
         display.showStatus(CarScreen.STARTING)
         logger.log("openAndroidAuto: checking 127.0.0.1:5277 before starting")
         Thread({
+            if (!AndroidAutoServer.isRunning()) {
+                logger.log("openAndroidAuto: server not listening -- trying automatic restart")
+                AndroidAutoServer.restartBlocking(context) { logger.log("AA restart: $it") }
+            }
             if (!AndroidAutoServer.isRunning()) {
                 logger.log("openAndroidAuto: server not listening -- waiting for the driver to start it")
                 openingAa = false
@@ -199,7 +204,10 @@ class CarSession(
             }
             logger.log("openAndroidAuto: starting AA session probe")
             val probe = dev.caraalink.aa.AaSessionProbe(context)
-            probe.onEstablished = { AndroidAutoServer.cancelNeedsTap(context) }
+            probe.onEstablished = {
+                aaServerRestarts = 0
+                AndroidAutoServer.cancelNeedsTap(context)
+            }
             probe.onGaveUp = { main.post { onAaNotResponding() } }
             probe.start()
             openingAa = false
@@ -210,9 +218,31 @@ class CarSession(
     private val main = android.os.Handler(android.os.Looper.getMainLooper())
     @Volatile private var pollThread: Thread? = null
 
-    /** Server listening but every handshake failed: tell the driver, keep retrying. */
+    /** Server listening but every handshake failed: try one shell restart, then tell the driver. */
     private fun onAaNotResponding() {
         if (!mayAutoOpenAa(released, display.screen)) return
+        if (aaServerRestarts < MAX_AA_SERVER_RESTARTS) {
+            aaServerRestarts++
+            logger.log("AA handshake retries used up -- restarting server via shell ($aaServerRestarts/$MAX_AA_SERVER_RESTARTS)")
+            display.showStatus(CarScreen.STARTING)
+            Thread({
+                val ok = AndroidAutoServer.restartBlocking(context) { logger.log("AA restart: $it") }
+                main.post {
+                    if (released) return@post
+                    if (ok && AndroidAutoServer.isRunning() && mayAutoOpenAa(released, display.screen)) {
+                        logger.log("AA server restarted -- trying to open Android Auto again")
+                        openAndroidAuto()
+                    } else {
+                        onAaRestartFailed()
+                    }
+                }
+            }, "AA-server-restart").start()
+            return
+        }
+        onAaRestartFailed()
+    }
+
+    private fun onAaRestartFailed() {
         logger.log("AA handshake retries used up -- server not responding")
         display.showStatus(CarScreen.NOT_RESPONDING)
         AndroidAutoServer.notifyNeedsTap(context, notResponding = true)
@@ -602,7 +632,7 @@ class CarSession(
         main.post {
             if (released) return@post
             val status = dev.caraalink.desktop.Desktop.status(context)
-            logger.log("car apps: asked, Shizuku $status")
+            logger.log("car apps: asked, Wi‑Fi ADB $status")
             if (status != dev.caraalink.desktop.Desktop.Status.READY) {
                 display.showStatus(CarScreen.DESKTOP_SETUP)
                 return@post
@@ -817,6 +847,7 @@ class CarSession(
         private const val AA_WATCHDOG_STALL_MAX_MS = 60_000L
         private const val SERVER_POLL_MS = 2_000L
         private const val NOT_RESPONDING_RETRY_MS = 5_000L
+        private const val MAX_AA_SERVER_RESTARTS = 1
 
         private const val LOST_SERVER_MS = 30_000L
 

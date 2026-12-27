@@ -33,6 +33,7 @@ import dev.caraalink.diagnostics.AdbHandshakeProbe
 import dev.caraalink.diagnostics.DiagnosticLogger
 import dev.caraalink.link.QdTransport
 import dev.caraalink.link.SocketTransport
+import dev.caraalink.usb.UsbAccessoryConnection
 import dev.caraalink.wireless.CarHello
 import dev.caraalink.wireless.CarMatch
 import dev.caraalink.wireless.NearbyDevice
@@ -438,7 +439,9 @@ class UsbLinkForegroundService : Service() {
         autoSwitchPending = false
         autoSwitchRunnable?.let { handler.removeCallbacks(it) }
         autoSwitchRunnable = null
-        if (target == null || ConnectionStateHolder.snapshot.link == CarLink.CABLE) {
+        val cableWins = ConnectionStateHolder.snapshot.link == CarLink.CABLE ||
+            UsbAccessoryConnection.isHeadUnitAttached(this)
+        if (target == null || cableWins) {
             wirelessLog.log("start wireless ignored: ${if (target == null) "no car" else "cable session active"}")
             if (session == null) stopSelfCleanly()
             return

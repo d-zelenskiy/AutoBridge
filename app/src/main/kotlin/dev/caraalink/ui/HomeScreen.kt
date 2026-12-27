@@ -204,7 +204,12 @@ fun HomeScreen(onOpenSettings: () -> Unit, onOpenNearby: () -> Unit) {
         }
         Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(36.dp, Alignment.CenterHorizontally)) {
-                Telltale(painterResource(R.drawable.ic_server), stringResource(R.string.tile_server), if (serverRunning) Lamp.ON else Lamp.ALERT)
+                Telltale(
+                    painterResource(R.drawable.ic_server),
+                    stringResource(R.string.tile_server),
+                    if (serverRunning) Lamp.ON else Lamp.ALERT,
+                    onClick = { AndroidAutoServer.openSettings(context) },
+                )
                 val cable = carConnected && connection.link == CarLink.CABLE
                 Telltale(
                     painterResource(if (cable) R.drawable.ic_usb else R.drawable.ic_wifi),
@@ -232,6 +237,7 @@ fun HomeScreen(onOpenSettings: () -> Unit, onOpenNearby: () -> Unit) {
             }
             HomeActions(state, connection, onOpenNearby)
             ShizukuHint()
+            HudButton()
             SendLogsLink()
         }
     }
@@ -245,7 +251,7 @@ private fun HomeActions(state: HomeState, connection: ConnectionSnapshot, onOpen
         HomeState.READY -> GlowButton(stringResource(R.string.home_connect_wireless), onOpenNearby)
         HomeState.SEARCHING, HomeState.CONNECTING -> DashLink(stringResource(R.string.home_use_another_car), onOpenNearby)
         HomeState.CONNECTED -> if (connection.link == CarLink.WIRELESS) DashLink(stringResource(R.string.home_disconnect)) { stopLink(context) }
-        HomeState.NEEDS_TAP -> AmberButton(stringResource(R.string.open_aa), { AndroidAutoServer.openSettings(context) })
+        HomeState.NEEDS_TAP -> AmberButton(stringResource(R.string.open_aa), { AndroidAutoServer.startServerOrOpenSettings(context) })
         HomeState.NOT_FOUND -> {
             GlowButton(stringResource(R.string.home_try_again), { retryWireless(context, connection) })
             Spacer(Modifier.height(4.dp))
@@ -259,12 +265,22 @@ private fun HomeActions(state: HomeState, connection: ConnectionSnapshot, onOpen
     }
 }
 
-/** After a restart Shizuku is off, and it needs Wi-Fi to start: say so while the driver can still fix it. */
+/** After a restart wireless debugging is off: say so while the driver can still fix it at home. */
 @Composable
 private fun ShizukuHint() {
     val context = LocalContext.current
+    var status by remember { mutableStateOf(dev.caraalink.desktop.Desktop.status(context)) }
+    val lifecycle = androidx.compose.ui.platform.LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            while (true) {
+                status = dev.caraalink.desktop.Desktop.status(context)
+                delay(1_000)
+            }
+        }
+    }
     if (!AppSettings.usedCarApps(context)) return
-    if (dev.caraalink.desktop.Desktop.status(context) != dev.caraalink.desktop.Desktop.Status.NOT_RUNNING) return
+    if (status != dev.caraalink.desktop.Desktop.Status.DEBUGGING_OFF) return
     Spacer(Modifier.height(4.dp))
     Text(
         stringResource(R.string.shizuku_hint),
@@ -276,6 +292,16 @@ private fun ShizukuHint() {
             .clickable { dev.caraalink.desktop.Desktop.fixNextStep(context) }
             .padding(horizontal = 14.dp, vertical = 8.dp),
     )
+}
+
+/** Opens the full-screen cyberpunk HUD launcher on the phone. */
+@Composable
+private fun HudButton() {
+    val context = LocalContext.current
+    Spacer(Modifier.height(4.dp))
+    GlowButton(stringResource(R.string.home_open_hud), {
+        context.startActivity(Intent(context, dev.caraalink.desktop.CarLauncherActivity::class.java))
+    })
 }
 
 /** Zips the logs and opens the share sheet, so a tester far away can send them over any chat app. */

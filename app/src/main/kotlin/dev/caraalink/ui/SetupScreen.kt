@@ -144,7 +144,7 @@ fun SetupScreen(onDone: () -> Unit, onOpenNearby: () -> Unit) {
                     Column {
                         MenuHint(stringResource(R.string.menu_start_server))
                         Spacer(Modifier.height(12.dp))
-                        GlowButton(stringResource(R.string.open_aa), { AndroidAutoServer.openSettings(context) })
+                        GlowButton(stringResource(R.string.open_aa), { AndroidAutoServer.startServerOrOpenSettings(context) })
                     }
                 }
                 StepCard(4, step, R.string.setup_car_title, R.string.setup_car_body) {

@@ -18,6 +18,7 @@ import dev.caraalink.aa.AaSessionProbe
 import dev.caraalink.aa.AaTlsReceiver
 import dev.caraalink.aa.AaVersionProbe
 import dev.caraalink.service.UsbLinkForegroundService
+import dev.caraalink.usb.UsbAccessoryConnection
 import dev.caraalink.settings.AppSettings
 import dev.caraalink.ui.AboutScreen
 import dev.caraalink.ui.DiagnosticsScreen
@@ -26,6 +27,7 @@ import dev.caraalink.ui.HomeScreen
 import dev.caraalink.ui.NearbyCarsScreen
 import dev.caraalink.ui.SettingsScreen
 import dev.caraalink.ui.SetupScreen
+import dev.caraalink.ui.isCarConnected
 import dev.caraalink.ui.theme.AaBridgeTheme
 
 enum class Screen { SETUP, HOME, SETTINGS, HELP, ABOUT, DIAGNOSTICS, NEARBY }
@@ -35,6 +37,7 @@ class MainActivity : ComponentActivity() {
 
     companion object {
         private const val TAG = "MainActivity"
+        @Volatile private var startupServerChecked = false
     }
 
     override fun attachBaseContext(newBase: android.content.Context) {
@@ -178,12 +181,40 @@ class MainActivity : ComponentActivity() {
     // the attach intent here instead of onCreate.
     override fun onStart() {
         super.onStart()
+        if (!startupServerChecked) {
+            startupServerChecked = true
+            checkAaServerOnLaunch()
+        }
         // Opening the app connects to the remembered car; the cable and a running attempt both win.
         // Without Nearby devices the scan can only fail; Home's Connect without a cable asks for it instead.
         val canScan = checkSelfPermission(dev.caraalink.ui.NEARBY_PERMISSION) == android.content.pm.PackageManager.PERMISSION_GRANTED
-        if (AppSettings.autoConnectWireless(this) && canScan && dev.caraalink.ui.shouldAutoConnect(dev.caraalink.connection.ConnectionStateHolder.snapshot, AppSettings.wirelessCar(this) != null)) {
+        // A physically attached head unit always wins over an automatic Wi-Fi attempt. The USB attach
+        // intent launches this activity and onStart runs before the cable service updates its snapshot,
+        // so checking the snapshot alone leaves a race where Wi-Fi starts right after USB and kills it.
+        val cableAttached = UsbAccessoryConnection.isHeadUnitAttached(this)
+        if (AppSettings.autoConnectWireless(this) && canScan && !cableAttached &&
+            dev.caraalink.ui.shouldAutoConnect(dev.caraalink.connection.ConnectionStateHolder.snapshot, AppSettings.wirelessCar(this) != null)) {
             dev.caraalink.ui.startWireless(this)
         }
+    }
+
+    /** On a cold app launch, refresh a stopped or previously-wedged AA head-unit server via Wi‑Fi ADB. */
+    private fun checkAaServerOnLaunch() {
+        if (UsbAccessoryConnection.isHeadUnitAttached(this)) return
+        if (dev.caraalink.connection.ConnectionStateHolder.snapshot.phase.isCarConnected()) return
+        val server = dev.caraalink.aa.AndroidAutoServer
+        if (!server.canAutoRestart(this)) return
+        val app = applicationContext
+        val running = server.isRunning()
+        val suspect = server.isServerSuspect(app)
+        if (running && !suspect) return
+        Thread({
+            val logger = dev.caraalink.diagnostics.DiagnosticLogger(app, "aa-startup")
+            logger.log("app launch: checking AA server (running=$running, suspect=$suspect)")
+            val ok = server.restartBlocking(app) { logger.log("AA restart: $it") }
+            dev.caraalink.desktop.DirectAdb.runShellCommand(app, "input keyevent 4", { logger.log("return to app: $it") })
+            logger.log("app launch: AA server ${if (ok) "restarted" else "restart failed"}")
+        }, "AA-startup-check").start()
     }
 
     override fun onNewIntent(intent: Intent) {

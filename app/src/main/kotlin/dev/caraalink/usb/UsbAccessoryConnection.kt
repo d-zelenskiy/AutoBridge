@@ -32,6 +32,21 @@ class UsbAccessoryConnection private constructor(
 
     companion object {
         private const val TAG = "UsbAccessoryConnection"
+        private const val CARBIT_MANUFACTURER = "Carbit"
+        private const val CARBIT_MODEL = "CarbitDriverOversea"
+        private const val QDLINK_MANUFACTURER = "Neusoft"
+        private const val QDLINK_MODEL = "QDriveLink"
+
+        /** True while a supported car head unit is physically attached over USB (not just granted). */
+        fun isHeadUnitAttached(context: Context): Boolean {
+            val manager = context.getSystemService(Context.USB_SERVICE) as? UsbManager ?: return false
+            @Suppress("DEPRECATION")
+            val attached = manager.accessoryList ?: return false
+            return attached.any { accessory ->
+                (accessory.manufacturer == CARBIT_MANUFACTURER && accessory.model == CARBIT_MODEL) ||
+                    (accessory.manufacturer == QDLINK_MANUFACTURER && accessory.model == QDLINK_MODEL)
+            }
+        }
 
         /**
          * Crash seen on real hardware (claude/roadmap.md): UsbManager.openAccessory()

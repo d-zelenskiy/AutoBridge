@@ -143,9 +143,10 @@ class PxcChannel(
         if (body.isEmpty()) return ""
         val text = String(body, Charsets.UTF_8)
         return if (text.all { it == '\n' || it == '\r' || it == '\t' || it.code in 32..126 }) {
-            " " + text.replace(Regex("\\s+"), " ").take(300)
+            " " + text.replace(Regex("\\s+"), " ").take(MAX_DUMP)
         } else {
-            " hex=" + body.take(48).joinToString("") { "%02X".format(it) }
+            // Full hex dump (capped) so large JSON/binary PXC payloads like 0x10470 can be decoded later.
+            " hex=" + body.take(MAX_DUMP).joinToString("") { "%02X".format(it) }
         }
     }
 
@@ -155,5 +156,6 @@ class PxcChannel(
         const val CLIENT_INFO = 0x10010
         const val P2C_CHANNEL = 0x20000
         const val HEARTBEAT = 0x70000000
+        private const val MAX_DUMP = 65536
     }
 }

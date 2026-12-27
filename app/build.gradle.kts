@@ -24,7 +24,7 @@ android {
         minSdk = 29
         targetSdk = 34
         // CI release builds pass -PversionCode / -PversionName; local builds keep these defaults.
-        versionCode = providers.gradleProperty("versionCode").orNull?.toInt() ?: 271228
+        versionCode = providers.gradleProperty("versionCode").orNull?.toInt() ?: 271229
         versionName = providers.gradleProperty("versionName").orNull ?: "27.12.26"
         buildConfigField("String", "GIT_SHA", "\"${gitSha()}\"")
     }
@@ -73,14 +73,36 @@ android {
 
     kotlinOptions {
         jvmTarget = "17"
+        // Kadb (reached only through the Java KadbBridge) carries newer Kotlin metadata.
+        freeCompilerArgs += "-Xskip-metadata-version-check"
+    }
+
+    packaging {
+        // Bouncy Castle (via Kadb) repeats these between multi-release jars.
+        resources.excludes += setOf(
+            "META-INF/versions/9/OSGI-INF/MANIFEST.MF",
+            "META-INF/versions/11/OSGI-INF/MANIFEST.MF",
+            "META-INF/versions/17/OSGI-INF/MANIFEST.MF",
+        )
+        resources.merges += setOf("META-INF/LICENSE.md", "META-INF/NOTICE.md")
     }
 }
 
 dependencies {
     implementation(project(":protocol"))
-    // Full-screen apps on the car: Shizuku gives a helper process shell rights (like adb).
-    implementation("dev.rikka.shizuku:api:13.1.5")
-    implementation("dev.rikka.shizuku:provider:13.1.5")
+    // Direct wireless-debugging (ADB over Wi-Fi) pairing and shell, no Shizuku needed.
+    // Kadb 1.3.0 is compiled with Kotlin 2.2; app code reaches it only through the Java
+    // KadbBridge, and the transitive stdlib/coroutines/okio are kept at versions this
+    // Kotlin 1.9.24 build understands.
+    implementation("com.flyfishxu:kadb:1.3.0") {
+        exclude(group = "org.jetbrains.kotlin", module = "kotlin-stdlib")
+        exclude(group = "org.jetbrains.kotlinx", module = "kotlinx-coroutines-core")
+        exclude(group = "org.jetbrains.kotlinx", module = "kotlinx-coroutines-core-jvm")
+        exclude(group = "com.squareup.okio", module = "okio")
+        exclude(group = "com.squareup.okio", module = "okio-jvm")
+    }
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
+    implementation("com.squareup.okio:okio:3.6.0")
     implementation("androidx.core:core-ktx:1.13.1")
     implementation("androidx.appcompat:appcompat:1.7.0")
     implementation("androidx.preference:preference-ktx:1.2.1")

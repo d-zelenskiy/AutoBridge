@@ -13,17 +13,16 @@ import dev.caraalink.R
 import dev.caraalink.settings.AppSettings
 
 /**
- * Shizuku stops when the phone restarts and needs Wi-Fi to start again, which the car
- * doesn't have. So right after a restart, while the driver is likely still at home,
- * remind them to start it. Only for drivers who have used car apps.
+ * Wireless debugging turns off when the phone restarts, which the car doesn't have Wi-Fi for.
+ * Right after a restart, while the driver is likely still at home, remind them to turn it on.
+ * Only for drivers who have used car apps.
  */
 class ShizukuReminder : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != Intent.ACTION_BOOT_COMPLETED) return
         if (!AppSettings.usedCarApps(context)) return
-        val shizukuInstalled = runCatching { context.packageManager.getPackageInfo(Desktop.SHIZUKU_PACKAGE, 0) }.isSuccess
-        if (!shizukuInstalled) return
+        if (!DirectAdb.paired(context)) return
         notify(context)
     }
 
@@ -38,9 +37,8 @@ class ShizukuReminder : BroadcastReceiver() {
                     NotificationChannel(CHANNEL_ID, context.getString(R.string.settings_desktop), NotificationManager.IMPORTANCE_DEFAULT),
                 )
             }
-            val open = context.packageManager.getLaunchIntentForPackage(Desktop.SHIZUKU_PACKAGE)
-                ?: Intent(context, MainActivity::class.java)
-            val pending = PendingIntent.getActivity(context, 0, open.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE)
+            val open = Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            val pending = PendingIntent.getActivity(context, 0, open, PendingIntent.FLAG_IMMUTABLE)
             val n = NotificationCompat.Builder(context, CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_stat_bridge)
                 .setContentTitle(context.getString(R.string.shizuku_reminder_title))

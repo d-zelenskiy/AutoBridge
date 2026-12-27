@@ -60,6 +60,10 @@ class AaSessionProbe(
         // The server can refuse connections for ~20s after Start, so retry well past that.
         val maxAttempts: Int = 8,
         val retryDelayMs: Long = 2_000,
+        /** Socket read timeout during the version/TLS handshake; 0 uses readTimeoutMs. */
+        val handshakeTimeoutMs: Int = 0,
+        /** True for the car (reconnect forever); preview gives up after maxAttempts so it can restart a wedged server. */
+        val unlimitedReconnect: Boolean = true,
         /** True only for the on-phone Car Preview session -- see AaServiceDiscovery.configFromSettings(). */
         val preview: Boolean = false,
     )
@@ -67,6 +71,7 @@ class AaSessionProbe(
     companion object {
         private const val TAG = "AaSessionProbe"
         private const val SHUTDOWN_ACK_TIMEOUT_MS = 1_000L
+        private const val STOP_HANDSHAKE_WAIT_MS = 4_000L
         private const val SENSOR_NIGHT_MODE = 10L
 
         @Volatile
@@ -287,11 +292,16 @@ class AaSessionProbe(
 
     fun stop() {
         val ch = activeChannel
-        draining = ch != null
         if (!running.compareAndSet(true, false)) {
-            draining = false
             return
         }
+        // A stop issued during the version/TLS handshake used to close the socket
+        // mid-handshake, which wedges gearhead's developer head-unit server (it keeps
+        // listening on 5277 but never answers again). Keep draining until the in-flight
+        // connection reaches the encrypted channel, then send ShutdownRequest cleanly.
+        draining = true
+        // Keep draining while stop() waits for an in-flight handshake, so the phone
+        // still gets a clean shutdown before the socket closes.
         logger.log("=== session probe stopped")
         if (active === this) active = null
         AaMetadata.clear()
@@ -312,16 +322,30 @@ class AaSessionProbe(
         // stop() is usually called on the main thread, where this socket write threw
         // NetworkOnMainThreadException, so the request never went out. Tear down on a worker.
         Thread({
-            if (ch != null) {
+            var channel = ch
+            if (channel == null) {
+                val deadline = System.currentTimeMillis() + STOP_HANDSHAKE_WAIT_MS
+                while (channel == null && System.currentTimeMillis() < deadline) {
+                    if (isConnectionActive) channel = activeChannel
+                    if (channel == null) {
+                        val w = worker
+                        if (w == null || !w.isAlive) break
+                        runCatching { Thread.sleep(20) }
+                    }
+                }
+            }
+            if (channel != null) {
                 val sent = runCatching {
                     val reason = AaProtobuf.Writer().int(1, 1).build() // ShutdownReason.USER_SELECTION
-                    ch.sendControlEncrypted(AaFraming.MSG_SHUTDOWN_REQUEST, reason)
+                    channel.sendControlEncrypted(AaFraming.MSG_SHUTDOWN_REQUEST, reason)
                 }.onFailure { logger.log("graceful ShutdownRequest send failed (continuing teardown): $it") }.isSuccess
-                if (sent && !shutdownAcked.await(SHUTDOWN_ACK_TIMEOUT_MS, java.util.concurrent.TimeUnit.MILLISECONDS)) {
+                val acked = sent && shutdownAcked.await(SHUTDOWN_ACK_TIMEOUT_MS, java.util.concurrent.TimeUnit.MILLISECONDS)
+                if (sent && !acked) {
                     logger.log("no SHUTDOWN_RESPONSE within ${SHUTDOWN_ACK_TIMEOUT_MS}ms -- closing anyway")
                 }
-                draining = false
+                if (acked) AndroidAutoServer.clearServerSuspect(context) else AndroidAutoServer.markServerSuspect(context)
             }
+            draining = false
             runCatching { socket?.close() }
             socket = null
             worker?.interrupt()
@@ -355,15 +379,16 @@ class AaSessionProbe(
         // reporting a protocol failure that is really a stale-session artefact.
         var attempt = 0
         try {
-            while (running.get() && (everEstablished || attempt < config.maxAttempts)) {
+            while (running.get() && ((everEstablished && config.unlimitedReconnect) || attempt < config.maxAttempts)) {
                 attempt++
                 logger.log(
                     if (everEstablished) "--- reconnecting (auto-reconnect, session was live before)"
                     else "--- attempt $attempt/${config.maxAttempts}",
                 )
-                attemptOnce()
+                val ranSession = attemptOnce()
                 if (!running.get()) return
-                if (everEstablished) attempt = 0
+                if (!ranSession) AndroidAutoServer.markServerSuspect(context)
+                if (ranSession || (everEstablished && config.unlimitedReconnect)) attempt = 0
                 // stop() interrupts this worker thread -- if that lands
                 // while it's sleeping here between retries, Thread.sleep()
                 // throws InterruptedException, which was uncaught anywhere
@@ -396,7 +421,7 @@ class AaSessionProbe(
                 // Nagle held our small acks and touch writes about 30 ms each.
                 tcpNoDelay = true
                 connect(InetSocketAddress(config.host, config.port), config.connectTimeoutMs)
-                soTimeout = config.readTimeoutMs
+                soTimeout = if (config.handshakeTimeoutMs > 0) config.handshakeTimeoutMs else config.readTimeoutMs
             }
             socket = s
             // Frames arrive in many small pieces (audio chunks, controls); buffer the socket so
@@ -435,7 +460,10 @@ class AaSessionProbe(
             }
             logger.log("TLS engine: client mode, ${engine.session.protocol} max=${engine.session.packetBufferSize}")
             handshake(engine, input, output)
-            if (!running.get()) return true
+            // stop() requested while we were still in the version/TLS handshake:
+            // draining is true, so finish setting up the encrypted channel and let
+            // stop()'s worker send ShutdownRequest instead of closing mid-handshake.
+            if (!running.get() && !draining) return true
 
             val session = engine.session
             logger.log("TLS ESTABLISHED ${session.protocol} ${session.cipherSuite}")
@@ -464,6 +492,8 @@ class AaSessionProbe(
             channel.sendControlPlain(AaFraming.MSG_AUTH_COMPLETE, authResponse)
             lastVideoFrameAt = System.currentTimeMillis() // grace period before the watchdog can call this stale
             isConnectionActive = true
+            AndroidAutoServer.markServerSuspect(context)
+            if (config.handshakeTimeoutMs > 0) runCatching { s.soTimeout = config.readTimeoutMs }
 
             var index = 0
             // Confirmed from mrmees/open-android-auto's own protocol docs
@@ -531,7 +561,26 @@ class AaSessionProbe(
                                 "${AaFraming.controlMessageName(chId ?: -1)} (${(payload.size - 2).coerceAtLeast(0)}B)$hex",
                         )
                     }
-                    if (message.channelId == AaServiceDiscovery.CHANNEL_MEDIA_PLAYBACK_STATUS ||
+                    if (chId == AaFraming.MSG_CHANNEL_OPEN_REQUEST) {
+                        // ChannelOpenRequest{priority=1 sint32, service_id=2 int32}. We
+                        // accept every channel the phone asks for -- aasdk's per-service
+                        // handlers (e.g. SensorSourceService::sendChannelOpenResponse())
+                        // always reply ENCRYPTED, MessageType::CONTROL, msg id 8,
+                        // ChannelOpenResponse{status=0 (STATUS_SUCCESS)}, on the
+                        // service's own channel, not CONTROL.
+                        // This must run for every channel, including media playback and
+                        // navigation, before their message-type handlers: otherwise the
+                        // phone waits forever for the open response and never starts video.
+                        val fields = AaProtobuf.parse(bodyOf(payload))
+                        val priority = fields.firstOrNull { it.number == 1 }?.varint
+                        val serviceId = fields.firstOrNull { it.number == 2 }?.varint
+                        logger.log(
+                            "RX CHANNEL_OPEN_REQUEST on ${AaFraming.channelName(message.channelId)} " +
+                                "priority=$priority service_id=$serviceId",
+                        )
+                        val response = AaProtobuf.Writer().int(1, 0).build() // status = STATUS_SUCCESS
+                        channel.sendChannelControl(message.channelId, AaFraming.MSG_CHANNEL_OPEN_RESPONSE, response)
+                    } else if (message.channelId == AaServiceDiscovery.CHANNEL_MEDIA_PLAYBACK_STATUS ||
                         message.channelId == AaServiceDiscovery.CHANNEL_NAVIGATION
                     ) {
                         val meta = AaMetadata.handle(message.channelId, chId ?: -1, bodyOf(payload))
@@ -542,22 +591,6 @@ class AaSessionProbe(
                                 logger.log("metadata ${AaFraming.channelName(message.channelId)}: $meta")
                             }
                         }
-                    } else if (chId == AaFraming.MSG_CHANNEL_OPEN_REQUEST) {
-                        // ChannelOpenRequest{priority=1 sint32, service_id=2 int32}. We
-                        // accept every channel the phone asks for -- aasdk's per-service
-                        // handlers (e.g. SensorSourceService::sendChannelOpenResponse())
-                        // always reply ENCRYPTED, MessageType::CONTROL, msg id 8,
-                        // ChannelOpenResponse{status=0 (STATUS_SUCCESS)}, on the
-                        // service's own channel, not CONTROL.
-                        val fields = AaProtobuf.parse(bodyOf(payload))
-                        val priority = fields.firstOrNull { it.number == 1 }?.varint
-                        val serviceId = fields.firstOrNull { it.number == 2 }?.varint
-                        logger.log(
-                            "RX CHANNEL_OPEN_REQUEST on ${AaFraming.channelName(message.channelId)} " +
-                                "priority=$priority service_id=$serviceId",
-                        )
-                        val response = AaProtobuf.Writer().int(1, 0).build() // status = STATUS_SUCCESS
-                        channel.sendChannelControl(message.channelId, AaFraming.MSG_CHANNEL_OPEN_RESPONSE, response)
                     } else if (chId == AaFraming.MSG_MEDIA_SETUP) {
                         // Setup{type=1}. Video/audio sinks answer with
                         // Config{status=READY(2), max_unacked,

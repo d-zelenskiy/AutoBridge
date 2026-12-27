@@ -71,18 +71,16 @@ fun MirrorAction(mirroring: Boolean) {
 private fun desktopIntent(context: Context, action: String) =
     Intent(context, UsbLinkForegroundService::class.java).setAction(action)
 
-/** Text for each Shizuku setup step: what's wrong, and the button that fixes it. */
+/** Text for each Wi‑Fi ADB setup step: what's wrong, and the button that fixes it. */
 fun desktopSetupText(status: dev.caraalink.desktop.Desktop.Status): Pair<Int, Int> = when (status) {
-    dev.caraalink.desktop.Desktop.Status.NOT_INSTALLED -> R.string.desktop_not_installed to R.string.desktop_install
-    dev.caraalink.desktop.Desktop.Status.NOT_RUNNING -> R.string.desktop_not_running to R.string.desktop_open_shizuku
-    dev.caraalink.desktop.Desktop.Status.NO_PERMISSION -> R.string.desktop_no_permission to R.string.desktop_allow
+    dev.caraalink.desktop.Desktop.Status.NEEDS_PAIRING -> R.string.desktop_adb_pair_body to R.string.desktop_adb_connect
+    dev.caraalink.desktop.Desktop.Status.DEBUGGING_OFF -> R.string.desktop_adb_off_body to R.string.desktop_adb_open_settings
     dev.caraalink.desktop.Desktop.Status.READY -> R.string.desktop_status_ready to R.string.desktop_start
 }
 
 fun desktopStatusLabel(status: dev.caraalink.desktop.Desktop.Status): Int = when (status) {
-    dev.caraalink.desktop.Desktop.Status.NOT_INSTALLED -> R.string.desktop_status_not_installed
-    dev.caraalink.desktop.Desktop.Status.NOT_RUNNING -> R.string.desktop_status_not_running
-    dev.caraalink.desktop.Desktop.Status.NO_PERMISSION -> R.string.desktop_status_no_permission
+    dev.caraalink.desktop.Desktop.Status.NEEDS_PAIRING -> R.string.desktop_status_needs_pairing
+    dev.caraalink.desktop.Desktop.Status.DEBUGGING_OFF -> R.string.desktop_status_debugging_off
     dev.caraalink.desktop.Desktop.Status.READY -> R.string.desktop_status_ready
 }
 

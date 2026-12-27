@@ -61,6 +61,11 @@ object AppSettings {
     fun usedCarApps(context: Context): Boolean = prefs(context).getBoolean("car_apps_used", false)
     fun setUsedCarApps(context: Context) = prefs(context).edit().putBoolean("car_apps_used", true).apply()
 
+    /** Which cyberpunk HUD look the car launcher uses: 0 Militech, 1 Arasaka, 2 Netrunner, 3 Synth. */
+    fun carLauncherTheme(context: Context): Int = prefs(context).getInt("car_launcher_theme", 0).coerceIn(0, 3)
+    fun setCarLauncherTheme(context: Context, value: Int) =
+        prefs(context).edit().putInt("car_launcher_theme", value.coerceIn(0, 3)).apply()
+
     fun resolutionMode(context: Context): ResolutionMode =
         when (prefs(context).getString("video_resolution_mode", "auto")) {
             "custom" -> ResolutionMode.CUSTOM

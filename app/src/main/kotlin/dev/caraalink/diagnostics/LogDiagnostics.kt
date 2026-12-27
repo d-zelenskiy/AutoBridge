@@ -52,7 +52,7 @@ object LogDiagnostics {
         ),
         Rule(
             "shizuku", Severity.WARNING,
-            listOf("helper didn't start", "car apps: helper didn't start", "Shizuku NOT_RUNNING", "Shizuku NO_PERMISSION"),
+            listOf("helper didn't start", "car apps: helper didn't start", "direct adb: helper launch failed", "Wi‑Fi ADB not paired"),
         ),
         Rule(
             "crash", Severity.ERROR,
