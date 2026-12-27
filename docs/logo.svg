@@ -4,14 +4,26 @@
       <stop offset="0" stop-color="#2563EB"/>
       <stop offset="1" stop-color="#172554"/>
     </linearGradient>
+    <linearGradient id="badge" x1="36" y1="24" x2="148" y2="136" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#3B82F6"/>
+      <stop offset="1" stop-color="#172554"/>
+    </linearGradient>
   </defs>
   <rect width="600" height="160" rx="24" fill="url(#bg)"/>
-  <g fill="none" stroke="#FFFFFF" stroke-width="7" stroke-linecap="round">
-    <path d="M76,52 A20,20 0 0,1 104,52"/>
-    <path d="M66,42 A34,34 0 0,1 114,42"/>
-  </g>
-  <g transform="translate(54,58) scale(3)" fill="#FFFFFF">
-    <path d="M18.92 6.01C18.72 5.42 18.16 5 17.5 5h-11c-.66 0-1.21.42-1.42 1.01L3 12v8c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-1h12v1c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-8l-2.08-5.99zM6.5 16c-.83 0-1.5-.67-1.5-1.5S5.67 13 6.5 13s1.5.67 1.5 1.5S7.33 16 6.5 16zm11 0c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zM5 11l1.5-4.5h11L19 11H5z"/>
+  <rect x="36" y="24" width="112" height="112" rx="26" fill="url(#badge)" stroke="#FFFFFF" stroke-opacity="0.18"/>
+  <g transform="translate(37,25) scale(1.0185)">
+    <!-- Car display -->
+    <path d="M54,31 h20 a4,4 0 0,1 4,4 v18 a4,4 0 0,1 -4,4 h-20 a4,4 0 0,1 -4,-4 v-18 a4,4 0 0,1 4,-4 z"
+          fill="none" stroke="#FFFFFF" stroke-width="3.8" stroke-linejoin="round"/>
+    <path d="M64,57 v5 M57,63.5 h14" fill="none" stroke="#FFFFFF" stroke-width="3.8" stroke-linecap="round"/>
+    <path d="M64,36.5 L71,50 L64,47 L57,50 Z" fill="#FBBF24" stroke="#FBBF24" stroke-width="1.2" stroke-linejoin="round"/>
+    <!-- Phone -->
+    <path d="M32,38 h9 a4,4 0 0,1 4,4 v22 a4,4 0 0,1 -4,4 h-9 a4,4 0 0,1 -4,-4 v-22 a4,4 0 0,1 4,-4 z"
+          fill="none" stroke="#FFFFFF" stroke-width="3.8" stroke-linejoin="round"/>
+    <path d="M34.5,42.5 h4" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round"/>
+    <circle cx="36.5" cy="62.5" r="1.6" fill="#FFFFFF"/>
+    <!-- Link -->
+    <path d="M45.5,50.5 h4" fill="none" stroke="#FBBF24" stroke-width="2.4" stroke-linecap="round"/>
   </g>
   <text x="178" y="100" fill="#FFFFFF" font-family="Inter, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="58" font-weight="700" letter-spacing="-1">AutoBridge</text>
 </svg>
