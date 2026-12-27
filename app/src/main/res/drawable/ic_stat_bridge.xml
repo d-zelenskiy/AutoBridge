@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Notification icon: AutoBridge phone + car display mark, white on transparent. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Car display -->
+    <path
+        android:pathData="M12.2,3.5 h7.8 a1.8,1.8 0 0,1 1.8,1.8 v5.9 a1.8,1.8 0 0,1 -1.8,1.8 h-7.8 a1.8,1.8 0 0,1 -1.8,-1.8 v-5.9 a1.8,1.8 0 0,1 1.8,-1.8 z"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="1.6"
+        android:strokeLineJoin="round"
+        android:fillColor="#00000000" />
+    <path
+        android:pathData="M16.1,13 v2.4 M13.6,16.2 h5"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="1.6"
+        android:strokeLineCap="round"
+        android:fillColor="#00000000" />
+    <path
+        android:pathData="M16.1,5.8 L18.6,10 L16.1,9 L13.6,10 Z"
+        android:fillColor="#FFFFFFFF" />
+    <!-- Phone -->
+    <path
+        android:pathData="M3.7,7.4 h4.1 a1.8,1.8 0 0,1 1.8,1.8 v8 a1.8,1.8 0 0,1 -1.8,1.8 h-4.1 a1.8,1.8 0 0,1 -1.8,-1.8 v-8 a1.8,1.8 0 0,1 1.8,-1.8 z"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="1.6"
+        android:strokeLineJoin="round"
+        android:fillColor="#00000000" />
+    <path
+        android:pathData="M4.6,9.3 h2.3"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="1.1"
+        android:strokeLineCap="round"
+        android:fillColor="#00000000" />
+    <path
+        android:pathData="M5.75,17.5 m-0.85,0 a0.85,0.85 0 1,0 1.7,0 a0.85,0.85 0 1,0 -1.7,0"
+        android:fillColor="#FFFFFFFF" />
+</vector>
